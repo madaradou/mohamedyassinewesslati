@@ -14,7 +14,28 @@ pipeline {
         }
         stage('Build Maven') {
             steps {
-                sh 'mvn compile'
+                dir('backend') {
+                    sh 'chmod +x mvnw && ./mvnw clean package -DskipTests'
+                }
+            }
+        }
+        stage('Docker Build') {
+            steps {
+                sh 'docker compose build'
+            }
+        }
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-cred',
+                        usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    sh 'echo $DH_PASS | docker login -u $DH_USER --password-stdin'
+                    sh 'docker compose push backend frontend'
+                }
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'docker compose up -d'
             }
         }
     }
