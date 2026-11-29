@@ -227,3 +227,50 @@ pipeline {
 ## 👤 Auteur
 
 **ESPRIT — UP ASI**  
+
+---
+
+## Pipeline CD Jenkins
+
+Le projet Spring Boot se trouve dans `backend/` (`src/`, `pom.xml`, `Dockerfile`) ; le pipeline est défini dans le `Jenkinsfile` à la racine du dépôt.
+
+### Étapes
+
+```
+Git → Build & Test Maven → Docker Build → Docker Push → Déploiement MySQL → Déploiement backend-app → Vérification
+```
+
+| Étape | Rôle |
+|---|---|
+| Git | Récupération du code source (`checkout scm`) |
+| Build & Test Maven | `./mvnw clean package` dans `backend/` ; les tests s'exécutent sur une base H2 en mémoire |
+| Docker Build | Construction de l'image `backend-app:latest` |
+| Docker Push | Publication de l'image sur le registry privé |
+| Déploiement MySQL | Création du réseau `devops-net` et démarrage du conteneur `mysql` s'il n'est pas déjà actif |
+| Déploiement backend-app | Remplacement du conteneur `backend-app` par la dernière image du registry |
+| Vérification | Attente du message `Started BackendApplication` dans les logs |
+
+### Commandes Docker utilisées
+
+```bash
+docker build -t backend-app:latest backend
+docker login localhost:5000 -u $REG_USER --password-stdin
+docker tag backend-app:latest localhost:5000/backend-app:latest
+docker push localhost:5000/backend-app:latest
+docker network create devops-net
+docker run -d --name mysql --network devops-net -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=test_db -v mysql-data:/var/lib/mysql -p 3306:3306 mysql:8.0
+docker rm -f backend-app
+docker pull localhost:5000/backend-app:latest
+docker run -d --name backend-app --network devops-net -p 8089:8080 -e SPRING_DATASOURCE_URL=... localhost:5000/backend-app:latest
+docker ps
+docker logs backend-app
+```
+
+### Registry privé
+
+- Adresse : `localhost:5000` (conteneur `registry:2` avec authentification htpasswd, sur la VM Jenkins)
+- Identifiants Jenkins : credential de type *Username with password*, ID `registry-cred`
+
+### Accès à l'API
+
+Après déploiement, l'API est accessible sur : http://192.168.33.10:8089/projet/all
