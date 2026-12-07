@@ -19,18 +19,20 @@ DevOps-AppGestionDesProjets/
 │   ├── src/
 │   │   └── main/java/tn/esprit/backend/
 │   │       ├── entity/
-│   │       ��── repository/
+│   │       ├── repository/
 │   │       ├── service/
 │   │       └── controller/
 │   └── pom.xml
 ├── frontend/         # Application Angular 22 (Node.js, npm)
 │   ├── src/
 │   │   └── app/
-│   │       ��── models/
+│   │       ├── models/
 │   │       ├── services/
 │   │       ├── components/
 │   │       └── pages/
+│   ├── sonar-project.properties
 │   └── package.json
+├── Jenkinsfile
 └── README.md
 ```
 
@@ -57,7 +59,7 @@ Avant de lancer le projet, vérifier que les outils suivants sont installés :
 |---|---|---|
 | Java JDK | 17 | `java -version` |
 | Maven | 3.8+ | `mvn -version` |
-| Node.js | 18+ | `node -v` |
+| Node.js | 22.22+ | `node -v` |
 | npm | 9+ | `npm -v` |
 | Angular CLI | 22+ | `ng version` |
 | MySQL | 8.0+ | `mysql --version` |
@@ -149,7 +151,7 @@ L'application s'ouvre automatiquement sur **http://localhost:4200**
 | Méthode | URL | Description |
 |---|---|---|
 | GET | `/projet-detaille/all` | Lister tous les projets détaillés |
-| GET | `/projet-detaille/get/{id}` | Obtenir un projet d��taillé par ID |
+| GET | `/projet-detaille/get/{id}` | Obtenir un projet détaillé par ID |
 | POST | `/projet-detaille/add` | Ajouter un projet détaillé |
 | PUT | `/projet-detaille/update` | Modifier un projet détaillé |
 | DELETE | `/projet-detaille/delete/{id}` | Supprimer un projet détaillé |
@@ -274,3 +276,47 @@ docker logs backend-app
 ### Accès à l'API
 
 Après déploiement, l'API est accessible sur : http://192.168.33.10:8089/projet/all
+
+---
+
+## Tests frontend & analyse SonarQube
+
+### Tests et couverture
+
+Les tests du frontend utilisent **Vitest** (builder `@angular/build:unit-test`, environnement jsdom) et la couverture est calculée par `@vitest/coverage-v8`.
+
+```bash
+cd frontend
+npm ci
+npm run test:ci
+```
+
+`test:ci` lance les tests une seule fois (sans mode watch) avec la couverture, puis :
+- affiche un résumé de la couverture dans la console ;
+- génère le rapport `frontend/coverage/frontend/lcov.info`.
+
+> Le dossier `coverage/` est ignoré par Git.
+
+### Configuration SonarQube
+
+L'analyse est configurée dans `frontend/sonar-project.properties` :
+
+| Propriété | Valeur |
+|---|---|
+| `sonar.projectKey` | `mohamedyassinewesslati-frontend` |
+| `sonar.sources` / `sonar.tests` | `src` |
+| `sonar.inclusions` | `src/**/*.ts`, `src/**/*.html`, `src/**/*.css` |
+| `sonar.exclusions` | `**/*.spec.ts`, `src/main.ts` |
+| `sonar.javascript.lcov.reportPaths` | `coverage/frontend/lcov.info` |
+
+Le token et l'URL du serveur ne sont pas versionnés : ils sont fournis au moment de l'analyse (par exemple par Jenkins).
+
+```bash
+cd frontend
+npm run test:ci
+sonar-scanner -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN
+```
+
+### Accessibilité
+
+Chaque champ de formulaire (`<input>`, `<select>`) possède un `id` unique, préfixé par le nom de la page (ex. `entreprise-nom`, `projet-detaille-cout`), et son `<label>` y est associé via l'attribut `for`.
